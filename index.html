@@ -97,7 +97,7 @@
         missedBeats = 0;
       }
       const active = session && localNow + best.offset < session.start + session.count * beatMs;
-      if (active) {
+      if (session) {
         while (nextBeat < session.count) {
           const target = session.start + nextBeat * beatMs + Number(trim.value) - best.offset;
           if (target - localNow > 350) break;

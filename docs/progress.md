@@ -14,3 +14,7 @@
 - Updated the physical procedure to compare the start and finish of a two-minute run. Actual speaker timing and browser behavior remain pending.
 - Identified the iOS 27 Media Device extension as a candidate system-output route. Documented its entitlement requirement, real-time audio path, and physical validation steps.
 - Saved reproducible HTTP and simulated timing checks in the repository so future changes can run the same baseline before pushing. Both passed on the Mac.
+
+## 2026-12-16
+
+- Fixed the missed-beat count when the browser resumes polling after the session ends. A simulated interruption confirmed that remaining beats are counted once and that expired beats stay silent. Physical playback is still pending.

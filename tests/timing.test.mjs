@@ -67,3 +67,11 @@ await iphone.advance(1000, {clockId: 'b', session: {start: 1200, count: 4}});
 assert.match(iphone.diagnostics.textContent, /Late beats skipped: 0/);
 assert.equal(iphone.starts.length, 3, 'A restarted clock should schedule a new session');
 console.log('Simulated client timing, output compensation, fallback, duplicate protection, late beat, and restart checks passed.');
+
+const interrupted = client({clockOffset: 100, outputDelay: 0});
+await interrupted.enable();
+await interrupted.advance(3300);
+assert.equal(interrupted.starts.length, 2, 'Expired beats should stay silent');
+assert.match(interrupted.diagnostics.textContent, /Late beats skipped: 3/);
+await interrupted.advance(3500);
+assert.match(interrupted.diagnostics.textContent, /Late beats skipped: 3/);
