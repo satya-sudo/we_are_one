@@ -80,6 +80,7 @@
     polling = true;
     try {
       const state = await request('/state');
+      if (audio.state !== 'running') return;
       if (state.clockId !== clockId) {
         clockId = state.clockId;
         samples = [];
@@ -115,6 +116,7 @@
       diagnostics.textContent = 'Best Wi-Fi round trip: ' + Math.round(best.trip) +
         ' ms · Late beats skipped: ' + missedBeats;
     } catch {
+      if (audio.state !== 'running') return;
       start.disabled = true;
       status.textContent = 'Connection lost. Reconnecting…';
     } finally {
@@ -148,7 +150,7 @@
       await request(mode.value === 'drift' ? '/start?mode=drift' : '/start', 'POST');
       await poll();
     } catch {
-      status.textContent = 'Could not start the test. Reconnecting…';
+      if (audio.state === 'running') status.textContent = 'Could not start the test. Reconnecting…';
     }
   };
 </script>

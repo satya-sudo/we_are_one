@@ -18,3 +18,7 @@
 ## 2026-12-16
 
 - Fixed the missed-beat count when the browser resumes polling after the session ends. A simulated interruption confirmed that remaining beats are counted once and that expired beats stay silent. Physical playback is still pending.
+
+## 2026-12-17
+
+- Kept the speaker resume prompt visible when an in-flight network check finishes after audio is suspended. Simulated successful and failed requests confirmed that scheduling waits until the speaker resumes.

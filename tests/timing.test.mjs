@@ -11,10 +11,11 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   const starts = [];
   const elements = new Map(['enable', 'start', 'status', 'mode', 'diagnostics', 'trim', 'value']
     .map(name => ['#' + name, {value: '0'}]));
-  let poll;
+  let poll, context, beforeResponse;
   class AudioContext {
     state = 'running';
-    resume() {}
+    constructor() { context = this; }
+    resume() { this.state = 'running'; }
     get currentTime() { return serverTime / 1000; }
     getOutputTimestamp() {
       return timestamp ? {
@@ -37,7 +38,10 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   runInNewContext(script, {
     document: {querySelector: name => elements.get(name)},
     performance: {now: () => serverTime + clockOffset},
-    fetch: async () => ({ok: true, json: async () => ({...state, now: serverTime})}),
+    fetch: async () => {
+      beforeResponse?.();
+      return {ok: true, json: async () => ({...state, now: serverTime})};
+    },
     AudioContext,
     AbortController,
     setTimeout,
@@ -46,6 +50,16 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   });
   return {
     starts,
+    status: elements.get('#status'),
+    start: elements.get('#start'),
+    suspendDuringRequest: (fail) => {
+      beforeResponse = () => {
+        beforeResponse = undefined;
+        context.state = 'suspended';
+        context.onstatechange();
+        if (fail) throw new Error('Network unavailable');
+      };
+    },
     diagnostics: elements.get('#diagnostics'),
     enable: () => elements.get('#enable').onclick(),
     advance: (time, nextState = state) => { serverTime = time; state = nextState; return poll(); },
@@ -75,3 +89,15 @@ assert.equal(interrupted.starts.length, 2, 'Expired beats should stay silent');
 assert.match(interrupted.diagnostics.textContent, /Late beats skipped: 3/);
 await interrupted.advance(3500);
 assert.match(interrupted.diagnostics.textContent, /Late beats skipped: 3/);
+
+for (const requestFails of [false, true]) {
+  const paused = client({clockOffset: 100, outputDelay: 0});
+  await paused.enable();
+  paused.suspendDuringRequest(requestFails);
+  await paused.advance(1400);
+  assert.equal(paused.starts.length, 2, 'A suspended speaker should not queue another beat');
+  assert.equal(paused.status.textContent, 'Tap Enable speaker to resume.');
+  assert.equal(paused.start.disabled, true);
+  await paused.enable();
+  assert.equal(paused.starts.length, 4, 'A resumed speaker should schedule the next future beat');
+}

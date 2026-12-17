@@ -25,6 +25,7 @@ Run `node --test tests/*.test.mjs` from the project directory with Node.js 22 or
 | 2026-11-26 | HTTP smoke test for both modes, concurrent starts, clock identity and unknown routes | Passed on the Mac |
 | 2026-11-26 | Simulated phone timing with different clocks and output delays | Passed, including fallback timing, duplicate prevention, missed deadlines and a server restart |
 | 2026-12-16 | Simulated polling interruption spanning session end | Passed. Expired beats stay silent and are counted once. |
+| 2026-12-17 | Simulated audio suspension during a network check | Passed for successful and failed requests. Future beats resume after re-enabling the speaker. |
 | Pending | iPhone Safari and Android Chrome playback | Requires physical devices |
 
 For the physical test, record phone models, OS versions, the delay on each phone, whether each speaker made the enable click, and whether the shared beat sounded single or doubled at the start and end.
