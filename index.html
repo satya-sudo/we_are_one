@@ -116,6 +116,7 @@
       diagnostics.textContent = 'Best Wi-Fi round trip: ' + Math.round(best.trip) +
         ' ms · Late beats skipped: ' + missedBeats;
     } catch {
+      samples = [];
       if (audio.state !== 'running') return;
       start.disabled = true;
       status.textContent = 'Connection lost. Reconnecting…';

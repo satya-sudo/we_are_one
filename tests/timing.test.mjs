@@ -40,7 +40,8 @@ function client({clockOffset, outputDelay, timestamp = true}) {
     performance: {now: () => serverTime + clockOffset},
     fetch: async () => {
       beforeResponse?.();
-      return {ok: true, json: async () => ({...state, now: serverTime})};
+      if (!state) throw new Error('Network unavailable');
+      return {ok: true, json: async () => ({now: serverTime, ...state})};
     },
     AudioContext,
     AbortController,
@@ -101,3 +102,11 @@ for (const requestFails of [false, true]) {
   await paused.enable();
   assert.equal(paused.starts.length, 4, 'A resumed speaker should schedule the next future beat');
 }
+
+const reconnecting = client({clockOffset: 100, outputDelay: 0});
+await reconnecting.enable();
+await reconnecting.advance(1300, null);
+assert.match(reconnecting.status.textContent, /Connection lost/);
+await reconnecting.advance(1450, {clockId: 'a', now: 1550, session: {start: 1200, count: 4}});
+assert.equal(reconnecting.starts.length, 3);
+assert(Math.abs(reconnecting.starts[2] - 1.6) < 1e-9, 'Use the new clock sample after a failed poll');

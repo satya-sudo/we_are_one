@@ -22,3 +22,7 @@
 ## 2026-12-17
 
 - Kept the speaker resume prompt visible when an in-flight network check finishes after audio is suspended. Simulated successful and failed requests confirmed that scheduling waits until the speaker resumes.
+
+## 2026-12-22
+
+- Reset the browser clock samples after a failed poll so the first successful request can realign playback. Verified with a simulated clock offset change after a network failure.
