@@ -26,3 +26,7 @@
 ## 2026-12-22
 
 - Reset the browser clock samples after a failed poll so the first successful request can realign playback. Verified with a simulated clock offset change after a network failure.
+
+## 2026-12-23
+
+- Cleared clock samples when browser audio suspends and discarded network responses from before the suspension. Simulated successful and failed requests confirmed that the next beat after re-enabling the speaker uses a fresh clock sample.

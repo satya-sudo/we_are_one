@@ -99,7 +99,9 @@ for (const requestFails of [false, true]) {
   assert.equal(paused.starts.length, 2, 'A suspended speaker should not queue another beat');
   assert.equal(paused.status.textContent, 'Tap Enable speaker to resume.');
   assert.equal(paused.start.disabled, true);
+  await paused.advance(1450, {clockId: 'a', now: 1550, session: {start: 1200, count: 4}});
   await paused.enable();
+  assert(Math.abs(paused.starts[3] - 1.6) < 1e-9, 'Use the new clock sample after audio resumes');
   assert.equal(paused.starts.length, 4, 'A resumed speaker should schedule the next future beat');
 }
 

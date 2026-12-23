@@ -43,6 +43,7 @@
   let missedBeats = 0;
   let nextBeat = 0;
   let polling = false;
+  let audioGeneration = 0;
   let timer;
   let samples = [];
 
@@ -78,9 +79,10 @@
   async function poll() {
     if (polling || !audio || audio.state !== 'running') return;
     polling = true;
+    const generation = audioGeneration;
     try {
       const state = await request('/state');
-      if (audio.state !== 'running') return;
+      if (generation !== audioGeneration || audio.state !== 'running') return;
       if (state.clockId !== clockId) {
         clockId = state.clockId;
         samples = [];
@@ -116,8 +118,8 @@
       diagnostics.textContent = 'Best Wi-Fi round trip: ' + Math.round(best.trip) +
         ' ms · Late beats skipped: ' + missedBeats;
     } catch {
+      if (generation !== audioGeneration || audio.state !== 'running') return;
       samples = [];
-      if (audio.state !== 'running') return;
       start.disabled = true;
       status.textContent = 'Connection lost. Reconnecting…';
     } finally {
@@ -135,6 +137,8 @@
       enable.disabled = true;
       audio.onstatechange = () => {
         if (audio.state === 'running') return;
+        audioGeneration++;
+        samples = [];
         enable.disabled = false;
         start.disabled = true;
         status.textContent = 'Tap Enable speaker to resume.';
