@@ -28,6 +28,7 @@ Run `node --test tests/*.test.mjs` from the project directory with Node.js 22 or
 | 2026-12-17 | Simulated audio suspension during a network check | Passed for successful and failed requests. Future beats resume after re-enabling the speaker. |
 | 2026-12-22 | Simulated network failure followed by a changed clock offset | Passed. The next beat uses the fresh timing sample. |
 | 2026-12-23 | Simulated audio suspension followed by a clock offset change | Passed. The first beat after re-enabling uses the new offset. |
+| 2026-12-26 | Simulated pause with a click already queued | Passed. An early return rescheduled the click. A later return skipped it once and scheduled the next beat. |
 | Pending | iPhone Safari and Android Chrome playback | Requires physical devices |
 
 For the physical test, record phone models, OS versions, the delay on each phone, whether each speaker made the enable click, and whether the shared beat sounded single or doubled at the start and end.

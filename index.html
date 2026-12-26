@@ -46,6 +46,7 @@
   let audioGeneration = 0;
   let timer;
   let samples = [];
+  const queuedBeats = new Map();
 
   trim.oninput = () => { value.textContent = trim.value + ' ms'; };
 
@@ -74,6 +75,17 @@
     tone.connect(volume).connect(audio.destination);
     tone.start(at);
     tone.stop(at + 0.04);
+    return tone;
+  }
+
+  function cancelQueuedBeats() {
+    for (const [tone, beat] of queuedBeats) {
+      if (beat.at > audio.currentTime) {
+        tone.stop();
+        nextBeat = Math.min(nextBeat, beat.index);
+      }
+    }
+    queuedBeats.clear();
   }
 
   async function poll() {
@@ -84,6 +96,7 @@
       const state = await request('/state');
       if (generation !== audioGeneration || audio.state !== 'running') return;
       if (state.clockId !== clockId) {
+        cancelQueuedBeats();
         clockId = state.clockId;
         samples = [];
         knownSession = undefined;
@@ -108,8 +121,13 @@
           const at = output?.performanceTime > 0
             ? output.contextTime + (target - output.performanceTime) / 1000
             : audio.currentTime + (target - localNow) / 1000;
-          if (at >= audio.currentTime + 0.015) tick(at, nextBeat % 4 === 0);
-          else missedBeats++;
+          if (at >= audio.currentTime + 0.015) {
+            const tone = tick(at, nextBeat % 4 === 0);
+            queuedBeats.set(tone, {at, index: nextBeat});
+            tone.onended = () => queuedBeats.delete(tone);
+          } else {
+            missedBeats++;
+          }
           nextBeat++;
         }
       }
@@ -137,6 +155,7 @@
       enable.disabled = true;
       audio.onstatechange = () => {
         if (audio.state === 'running') return;
+        cancelQueuedBeats();
         audioGeneration++;
         samples = [];
         enable.disabled = false;

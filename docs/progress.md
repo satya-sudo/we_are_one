@@ -30,3 +30,7 @@
 ## 2026-12-23
 
 - Cleared clock samples when browser audio suspends and discarded network responses from before the suspension. Simulated successful and failed requests confirmed that the next beat after re-enabling the speaker uses a fresh clock sample.
+
+## 2026-12-26
+
+- Reproduced a queued click surviving a simulated speaker pause. The browser now cancels future clicks on suspension and checks their deadlines again on resume. Physical interruption recovery remains pending.

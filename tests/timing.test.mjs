@@ -9,6 +9,7 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   let serverTime = 1000;
   let state = {clockId: 'a', session: {start: 1200, count: 4}};
   const starts = [];
+  const stops = [];
   const elements = new Map(['enable', 'start', 'status', 'mode', 'diagnostics', 'trim', 'value']
     .map(name => ['#' + name, {value: '0'}]));
   let poll, context, beforeResponse;
@@ -24,11 +25,12 @@ function client({clockOffset, outputDelay, timestamp = true}) {
       } : {performanceTime: 0, contextTime: 0};
     }
     createOscillator() {
+      let index;
       return {
         frequency: {},
         connect: node => node,
-        start: at => starts.push(at),
-        stop() {},
+        start: at => { index = starts.length; starts.push(at); },
+        stop: (at = this.currentTime) => { stops[index] = at; },
       };
     }
     createGain() {
@@ -51,6 +53,7 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   });
   return {
     starts,
+    stops,
     status: elements.get('#status'),
     start: elements.get('#start'),
     suspendDuringRequest: (fail) => {
@@ -112,3 +115,22 @@ assert.match(reconnecting.status.textContent, /Connection lost/);
 await reconnecting.advance(1450, {clockId: 'a', now: 1550, session: {start: 1200, count: 4}});
 assert.equal(reconnecting.starts.length, 3);
 assert(Math.abs(reconnecting.starts[2] - 1.6) < 1e-9, 'Use the new clock sample after a failed poll');
+
+const queued = client({clockOffset: 100, outputDelay: 0});
+await queued.enable();
+queued.suspendDuringRequest(false);
+await queued.advance(1100);
+assert(queued.stops[1] < queued.starts[1], 'Cancel the future click when the audio clock pauses');
+await queued.advance(1400);
+await queued.enable();
+assert.equal(queued.starts[3], 1.7, 'Resume on the next shared beat');
+assert(queued.stops[3] > queued.starts[3], 'Leave the new beat audible');
+assert.match(queued.diagnostics.textContent, /Late beats skipped: 1/);
+
+const briefPause = client({clockOffset: 100, outputDelay: 0});
+await briefPause.enable();
+briefPause.suspendDuringRequest(false);
+await briefPause.advance(1050);
+await briefPause.enable();
+assert.equal(briefPause.starts[3], 1.2, 'Restore the cancelled beat if its deadline is still ahead');
+assert.match(briefPause.diagnostics.textContent, /Late beats skipped: 0/);
