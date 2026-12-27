@@ -54,6 +54,7 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   return {
     starts,
     stops,
+    trim: elements.get('#trim'),
     status: elements.get('#status'),
     start: elements.get('#start'),
     suspendDuringRequest: (fail) => {
@@ -134,3 +135,27 @@ await briefPause.advance(1050);
 await briefPause.enable();
 assert.equal(briefPause.starts[3], 1.2, 'Restore the cancelled beat if its deadline is still ahead');
 assert.match(briefPause.diagnostics.textContent, /Late beats skipped: 0/);
+
+const reporting = client({clockOffset: 0, outputDelay: 0});
+reporting.trim.value = '24';
+await reporting.enable();
+assert.equal(reporting.trim.disabled, true);
+await reporting.advance(3300);
+assert.equal(reporting.trim.disabled, false);
+assert.match(reporting.status.textContent, /Test complete/);
+assert.match(reporting.diagnostics.textContent, /Delay: 24 ms/);
+assert.match(reporting.diagnostics.textContent, /Beats scheduled: 1 of 4/);
+assert.match(reporting.diagnostics.textContent, /Late beats skipped: 3/);
+const completed = reporting.diagnostics.textContent;
+reporting.trim.value = '50';
+await reporting.advance(4000);
+assert.equal(reporting.diagnostics.textContent, completed, 'Preserve the finished run while adjusting the next delay');
+await reporting.advance(4100, {clockId: 'a', session: {start: 4400, count: 32}});
+assert.match(reporting.diagnostics.textContent, /Late beats skipped: 0/);
+assert.match(reporting.diagnostics.textContent, /Delay: 50 ms/);
+
+const lateArrival = client({clockOffset: 0, outputDelay: 0});
+await lateArrival.enable();
+await lateArrival.advance(4000, {clockId: 'b', session: {start: 1200, count: 4}});
+assert.equal(lateArrival.status.textContent, 'Ready to play.');
+assert.doesNotMatch(lateArrival.diagnostics.textContent, /Beats scheduled/);

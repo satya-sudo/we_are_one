@@ -34,3 +34,7 @@
 ## 2026-12-26
 
 - Reproduced a queued click surviving a simulated speaker pause. The browser now cancels future clicks on suspension and checks their deadlines again on resume. Physical interruption recovery remains pending.
+
+## 2026-12-27
+
+- Added a stable summary for each phone after playback. Locked the delay during the run so later adjustments apply to the next test. Simulated checks verified the scheduled and skipped counts, result retention, and handling of a phone joining after the test ended. Speaker alignment still requires a listening test.

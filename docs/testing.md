@@ -8,7 +8,7 @@
 4. Select **16-second check** on the phone that starts the session. Leave both playback delays at 0 ms. Tap **Start sync test** on either phone. Listen for a single click or a double click at the start and end.
 5. If you can identify the earlier phone, increase its **Playback delay** in small steps. Restart the test and repeat at the same setting. Record both delays and whether the clicks stay together.
 
-After the short check passes, run **2-minute drift check** with the same delays. Compare the clicks in the first and last ten seconds. Record **Best Wi-Fi round trip** and **Late beats skipped** from both screens after the run. A growing separation is evidence of a timing problem. A non-zero skipped count indicates a device missed one or more scheduling deadlines. The round-trip figure measures the fastest recent exchange with the Mac, independent of speaker delay.
+After the short check passes, run **2-minute drift check** with the same delays. Compare the clicks in the first and last ten seconds. When **Test complete** appears, take a screenshot on each phone. The summary holds the delay used, beats scheduled, late beats skipped and best recent Wi-Fi round trip until the next run or server restart. A full run has 32 beats for the short check or 240 for the drift check. Scheduled beats count browser scheduling decisions. Confirm audible playback by listening. A growing separation is evidence of a timing problem. A non-zero skipped count indicates a device missed one or more scheduling deadlines. The round-trip figure measures the fastest recent exchange with the Mac, independent of speaker delay.
 
 A pass requires both audible speakers and one perceived click on two consecutive runs at the recorded settings. This is a listening test. A microphone recording and waveform measurement can quantify timing later.
 
@@ -29,6 +29,7 @@ Run `node --test tests/*.test.mjs` from the project directory with Node.js 22 or
 | 2026-12-22 | Simulated network failure followed by a changed clock offset | Passed. The next beat uses the fresh timing sample. |
 | 2026-12-23 | Simulated audio suspension followed by a clock offset change | Passed. The first beat after re-enabling uses the new offset. |
 | 2026-12-26 | Simulated pause with a click already queued | Passed. An early return rescheduled the click. A later return skipped it once and scheduled the next beat. |
+| 2026-12-27 | Simulated end-of-run summary | Passed. Results retained the original delay, reset on a new session and excluded a session already over on arrival. |
 | Pending | iPhone Safari and Android Chrome playback | Requires physical devices |
 
 For the physical test, record phone models, OS versions, the delay on each phone, whether each speaker made the enable click, and whether the shared beat sounded single or doubled at the start and end.

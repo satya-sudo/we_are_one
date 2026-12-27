@@ -40,6 +40,8 @@
   const diagnostics = document.querySelector('#diagnostics');
   const beatMs = 500;
   let audio, knownSession, clockId;
+  let runDelay = 0;
+  let completedSummary = '';
   let missedBeats = 0;
   let nextBeat = 0;
   let polling = false;
@@ -100,6 +102,7 @@
         clockId = state.clockId;
         samples = [];
         knownSession = undefined;
+        completedSummary = '';
         missedBeats = 0;
       }
       samples.push(state);
@@ -107,15 +110,18 @@
       const best = samples.reduce((best, sample) => sample.trip < best.trip ? sample : best);
       const localNow = performance.now();
       const session = state.session;
-      if (session && session.start !== knownSession) {
+      const active = session && localNow + best.offset < session.start + session.count * beatMs;
+      if (active && session.start !== knownSession) {
         knownSession = session.start;
+        runDelay = Number(trim.value);
+        completedSummary = '';
         nextBeat = 0;
         missedBeats = 0;
       }
-      const active = session && localNow + best.offset < session.start + session.count * beatMs;
-      if (session) {
+      const joined = session && session.start === knownSession;
+      if (joined && !completedSummary) {
         while (nextBeat < session.count) {
-          const target = session.start + nextBeat * beatMs + Number(trim.value) - best.offset;
+          const target = session.start + nextBeat * beatMs + runDelay - best.offset;
           if (target - localNow > 350) break;
           const output = audio.getOutputTimestamp?.();
           const at = output?.performanceTime > 0
@@ -132,9 +138,19 @@
         }
       }
       start.disabled = Boolean(active);
-      status.textContent = active ? 'Sync test in progress. Keep this screen open.' : 'Ready to play.';
-      diagnostics.textContent = 'Best Wi-Fi round trip: ' + Math.round(best.trip) +
-        ' ms · Late beats skipped: ' + missedBeats;
+      trim.disabled = Boolean(active);
+      const network = 'Best Wi-Fi round trip: ' + Math.round(best.trip) + ' ms';
+      if (!joined) {
+        status.textContent = 'Ready to play.';
+        diagnostics.textContent = network;
+        return;
+      }
+      const summary = 'Delay: ' + runDelay + ' ms · Beats scheduled: ' +
+        (nextBeat - missedBeats) + ' of ' + session.count +
+        ' · Late beats skipped: ' + missedBeats + ' · ' + network;
+      if (!active && !completedSummary) completedSummary = summary;
+      status.textContent = active ? 'Sync test in progress. Keep this screen open.' : 'Test complete. Compare both phones.';
+      diagnostics.textContent = completedSummary || summary;
     } catch {
       if (generation !== audioGeneration || audio.state !== 'running') return;
       samples = [];
