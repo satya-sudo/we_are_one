@@ -2,7 +2,7 @@
 
 We Are One aims to make nearby iPhones and Android phones act as a single speaker. One phone selects the group as its system media output and controls playback in the original app. YouTube, YouTube Music, and Spotify are launch compatibility targets. The host phone is intended to play alongside the group.
 
-The first prototype uses a Mac on the same Wi-Fi network to coordinate a 16-second or two-minute test beat on two phone browsers. It includes device-specific delay adjustment. Local HTTP and simulated browser timing checks passed. Playback on physical devices remains pending.
+The first prototype uses a Mac on the same Wi-Fi network to coordinate a 16-second or two-minute test beat on two phone browsers. A separate 16-second Wi-Fi audio check transfers a shared diagnostic signal from the Mac in half-second blocks. Live source-app routing remains a later milestone. Local HTTP and simulated browser timing checks passed. Playback on physical devices remains pending.
 
 ## Roadmap
 

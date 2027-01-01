@@ -38,3 +38,7 @@
 ## 2026-12-27
 
 - Added a stable summary for each phone after playback. Locked the delay during the run so later adjustments apply to the next test. Simulated checks verified the scheduled and skipped counts, result retention, and handling of a phone joining after the test ended. Speaker alignment still requires a listening test.
+
+## 2026-12-31
+
+- Added a Wi-Fi audio check that delivers 32 shared diagnostic noise pulses as mono 8 kHz PCM in half-second blocks. Phones request up to 1.5 seconds ahead and use the existing clock and delay controls. The local HTTP test compared both copies of every block. Simulated clients scheduled the same targets and recovered after a truncated block. Physical playback, live input and original-app routing remain pending.

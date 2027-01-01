@@ -19,10 +19,11 @@
   <h1>We Are One</h1>
   <p>Enable your speaker on both phones. Start the sync test from either one.</p>
   <button id="enable">Enable speaker</button>
-  <label for="mode">Test length</label>
+  <label for="mode">Test mode</label>
   <select id="mode">
     <option value="quick">16-second check</option>
     <option value="drift">2-minute drift check</option>
+    <option value="wifi">16-second Wi-Fi audio check</option>
   </select>
   <button id="start" disabled>Start sync test</button>
   <p id="status" role="status">Waiting for you to enable audio.</p>
@@ -49,6 +50,8 @@
   let timer;
   let samples = [];
   const queuedBeats = new Map();
+  const packets = new Map();
+  let missingPackets = 0;
 
   trim.oninput = () => { value.textContent = trim.value + ' ms'; };
 
@@ -59,6 +62,7 @@
     try {
       const response = await fetch(path, {method, signal: controller.signal});
       if (!response.ok) throw new Error('Request failed');
+      if (path.startsWith('/pcm/')) return await response.arrayBuffer();
       const result = await response.json();
       const after = performance.now();
       return {...result, trip: after - before, offset: result.now - (before + after) / 2};
@@ -80,6 +84,30 @@
     return tone;
   }
 
+  async function loadPacket(index) {
+    const packet = {};
+    packets.set(index, packet);
+    try {
+      const bytes = new Uint8Array(await request('/pcm/' + index));
+      if (packets.get(index) !== packet) return;
+      if (bytes.length !== 4000) throw new Error('Incomplete packet');
+      const buffer = audio.createBuffer(1, bytes.length, 8000);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < bytes.length; i++) channel[i] = (bytes[i] - 128) / 128;
+      packet.buffer = buffer;
+    } catch {
+      if (packets.get(index) === packet) packets.delete(index);
+    }
+  }
+
+  function playPacket(buffer, at) {
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audio.destination);
+    source.start(at);
+    return source;
+  }
+
   function cancelQueuedBeats() {
     for (const [tone, beat] of queuedBeats) {
       if (beat.at > audio.currentTime) {
@@ -99,6 +127,7 @@
       if (generation !== audioGeneration || audio.state !== 'running') return;
       if (state.clockId !== clockId) {
         cancelQueuedBeats();
+        packets.clear();
         clockId = state.clockId;
         samples = [];
         knownSession = undefined;
@@ -112,6 +141,8 @@
       const session = state.session;
       const active = session && localNow + best.offset < session.start + session.count * beatMs;
       if (active && session.start !== knownSession) {
+        packets.clear();
+        missingPackets = 0;
         knownSession = session.start;
         runDelay = Number(trim.value);
         completedSummary = '';
@@ -120,6 +151,14 @@
       }
       const joined = session && session.start === knownSession;
       if (joined && !completedSummary) {
+        if (session.wifi) {
+          // Fetch ahead while keeping clock polling independent of audio downloads.
+          for (let i = nextBeat; i < session.count; i++) {
+            const ahead = session.start + i * beatMs + runDelay - best.offset - localNow;
+            if (ahead > 1500) break;
+            if (ahead > 15 && !packets.has(i)) loadPacket(i);
+          }
+        }
         while (nextBeat < session.count) {
           const target = session.start + nextBeat * beatMs + runDelay - best.offset;
           if (target - localNow > 350) break;
@@ -127,11 +166,14 @@
           const at = output?.performanceTime > 0
             ? output.contextTime + (target - output.performanceTime) / 1000
             : audio.currentTime + (target - localNow) / 1000;
+          const buffer = packets.get(nextBeat)?.buffer;
           if (at >= audio.currentTime + 0.015) {
-            const tone = tick(at, nextBeat % 4 === 0);
+            if (session.wifi && !buffer) break;
+            const tone = session.wifi ? playPacket(buffer, at) : tick(at, nextBeat % 4 === 0);
             queuedBeats.set(tone, {at, index: nextBeat});
             tone.onended = () => queuedBeats.delete(tone);
           } else {
+            if (session.wifi && !buffer) missingPackets++;
             missedBeats++;
           }
           nextBeat++;
@@ -147,7 +189,8 @@
       }
       const summary = 'Delay: ' + runDelay + ' ms · Beats scheduled: ' +
         (nextBeat - missedBeats) + ' of ' + session.count +
-        ' · Late beats skipped: ' + missedBeats + ' · ' + network;
+        ' · Late beats skipped: ' + missedBeats +
+        (session.wifi ? ' · Missing audio at deadline: ' + missingPackets : '') + ' · ' + network;
       if (!active && !completedSummary) completedSummary = summary;
       status.textContent = active ? 'Sync test in progress. Keep this screen open.' : 'Test complete. Compare both phones.';
       diagnostics.textContent = completedSummary || summary;
@@ -187,7 +230,8 @@
   start.onclick = async () => {
     start.disabled = true;
     try {
-      await request(mode.value === 'drift' ? '/start?mode=drift' : '/start', 'POST');
+      const route = {quick: '/start', drift: '/start?mode=drift', wifi: '/start?mode=wifi'};
+      await request(route[mode.value], 'POST');
       await poll();
     } catch {
       if (audio.state === 'running') status.textContent = 'Could not start the test. Reconnecting…';

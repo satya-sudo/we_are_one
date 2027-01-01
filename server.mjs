@@ -10,6 +10,16 @@ const now = () => performance.now();
 const clockId = randomUUID();
 let session = null;
 
+// A short noise pulse followed by silence in each half-second of mono PCM.
+const packets = Array.from({length: 32}, (_, index) => {
+  const packet = Buffer.alloc(4000, 128);
+  for (let i = 0; i < 240; i++) {
+    const amplitude = (index % 4 === 0 ? 42 : 28) * (1 - i / 240);
+    packet[i] = Math.round(128 + (Math.random() * 2 - 1) * amplitude);
+  }
+  return packet;
+});
+
 const server = createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const path = req.url;
@@ -17,9 +27,15 @@ const server = createServer((req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.end(page);
   }
-  if (req.method === 'POST' && (path === '/start' || path === '/start?mode=drift')) {
+  const packet = path.match(/^\/pcm\/(\d{1,2})$/);
+  if (req.method === 'GET' && packet && Number(packet[1]) < packets.length) {
+    res.setHeader('Content-Type', 'application/octet-stream');
+    return res.end(packets[Number(packet[1])]);
+  }
+  if (req.method === 'POST' && ['/start', '/start?mode=drift', '/start?mode=wifi'].includes(path)) {
     if (!session || now() >= session.start + session.count * 500) {
-      session = {start: now() + 2500, count: path.endsWith("=drift") ? 240 : 32};
+      session = {start: now() + 2500, count: path.endsWith('=drift') ? 240 : 32};
+      if (path.endsWith('=wifi')) session.wifi = true;
     }
   } else if (req.method !== 'GET' || path !== '/state') {
     res.writeHead(404);

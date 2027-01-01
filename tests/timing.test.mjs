@@ -5,9 +5,9 @@ import {runInNewContext} from 'node:vm';
 const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function client({clockOffset, outputDelay, timestamp = true}) {
+function client({clockOffset, outputDelay, timestamp = true, packet, session = {start: 1200, count: 4}}) {
   let serverTime = 1000;
-  let state = {clockId: 'a', session: {start: 1200, count: 4}};
+  let state = {clockId: 'a', session};
   const starts = [];
   const stops = [];
   const elements = new Map(['enable', 'start', 'status', 'mode', 'diagnostics', 'trim', 'value']
@@ -33,6 +33,16 @@ function client({clockOffset, outputDelay, timestamp = true}) {
         stop: (at = this.currentTime) => { stops[index] = at; },
       };
     }
+    createBuffer(channels, length, rate) {
+      assert.equal(channels, 1);
+      assert.equal(rate, 8000);
+      assert.equal(length, 4000);
+      const data = new Float32Array(length);
+      return {getChannelData: () => data};
+    }
+    createBufferSource() {
+      return {connect() {}, start: at => starts.push(at), stop() {}};
+    }
     createGain() {
       return {gain: {setValueAtTime() {}, exponentialRampToValueAtTime() {}}, connect() {}};
     }
@@ -40,7 +50,8 @@ function client({clockOffset, outputDelay, timestamp = true}) {
   runInNewContext(script, {
     document: {querySelector: name => elements.get(name)},
     performance: {now: () => serverTime + clockOffset},
-    fetch: async () => {
+    fetch: async path => {
+      if (path.startsWith('/pcm/')) return {ok: true, arrayBuffer: () => packet(path)};
       beforeResponse?.();
       if (!state) throw new Error('Network unavailable');
       return {ok: true, json: async () => ({now: serverTime, ...state})};
@@ -159,3 +170,25 @@ await lateArrival.enable();
 await lateArrival.advance(4000, {clockId: 'b', session: {start: 1200, count: 4}});
 assert.equal(lateArrival.status.textContent, 'Ready to play.');
 assert.doesNotMatch(lateArrival.diagnostics.textContent, /Beats scheduled/);
+
+const wifi = {clockId: 'a', session: {start: 4000, count: 32, wifi: true}};
+const devices = [710, -600].map(clockOffset => client({
+  clockOffset, outputDelay: 0, session: wifi.session, packet: () => new ArrayBuffer(4000),
+}));
+for (const device of devices) {
+  await device.enable();
+  for (let time = 1400; time <= 20000; time += 120) await device.advance(time, wifi);
+  assert.equal(device.starts.length, 33, 'Enable click and 32 network packets');
+  assert.match(device.diagnostics.textContent, /Missing audio at deadline: 0/);
+  assert.match(device.diagnostics.textContent, /Beats scheduled: 32 of 32/);
+}
+assert.deepEqual(devices[0].starts.slice(1), devices[1].starts.slice(1));
+
+const loss = client({clockOffset: 10, outputDelay: 0, session: wifi.session,
+  packet: path => new ArrayBuffer(path === '/pcm/0' ? 0 : 4000)});
+await loss.enable();
+await loss.advance(3000, wifi);
+await loss.advance(4100);
+await loss.advance(4300);
+assert.match(loss.diagnostics.textContent, /Missing audio at deadline: 1/);
+assert.equal(loss.starts.at(-1), 4.5, 'Recover on the shared deadline after a malformed packet');

@@ -34,6 +34,18 @@ async function check(mode, count) {
     const peer = await read('/state');
     assert.equal(peer.clockId, initial.clockId);
     assert.deepEqual(peer.session, a.session);
+    if (mode === '?mode=wifi') {
+      assert.equal(peer.session.wifi, true);
+      for (let i = 0; i < count; i++) {
+        const route = '/pcm/' + i;
+        const [first, second] = await Promise.all([request(route), request(route)]);
+        const bytes = new Uint8Array(await first.arrayBuffer());
+        assert.equal(bytes.length, 4000);
+        assert(bytes.some(sample => sample !== 128));
+        assert.deepEqual(bytes, new Uint8Array(await second.arrayBuffer()));
+      }
+      assert.equal((await request('/pcm/32')).status, 404);
+    }
     assert.equal((await request('/missing')).status, 404);
     return peer.clockId;
   } finally {
@@ -43,4 +55,5 @@ async function check(mode, count) {
 }
 
 assert.notEqual(await check('', 32), await check('?mode=drift', 240));
+await check('?mode=wifi', 32);
 console.log('HTTP smoke test passed for quick and drift sessions, concurrent starts, clock identity, and missing routes.');

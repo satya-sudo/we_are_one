@@ -12,6 +12,10 @@ After the short check passes, run **2-minute drift check** with the same delays.
 
 A pass requires both audible speakers and one perceived click on two consecutive runs at the recorded settings. This is a listening test. A microphone recording and waveform measurement can quantify timing later.
 
+## Wi-Fi audio delivery
+
+Enable both speakers and start **16-second Wi-Fi audio check** from one phone. Keep both pages open. Listen for single clicks at the beginning and end. Record each screen’s scheduled count, skipped count and **Missing audio at deadline**. The last figure counts skipped beats whose audio was unavailable at scheduling time. A complete run schedules 32 of 32 with zero missing blocks. Listening is still required to judge alignment.
+
 ## Automated checks
 
 Run `node --test tests/*.test.mjs` from the project directory with Node.js 22 or later. The timing check simulates Web Audio clocks without speakers. The HTTP check starts a temporary server on an available port and requires local socket access.
@@ -30,6 +34,7 @@ Run `node --test tests/*.test.mjs` from the project directory with Node.js 22 or
 | 2026-12-23 | Simulated audio suspension followed by a clock offset change | Passed. The first beat after re-enabling uses the new offset. |
 | 2026-12-26 | Simulated pause with a click already queued | Passed. An early return rescheduled the click. A later return skipped it once and scheduled the next beat. |
 | 2026-12-27 | Simulated end-of-run summary | Passed. Results retained the original delay, reset on a new session and excluded a session already over on arrival. |
+| 2026-12-31 | Local HTTP packet delivery and two simulated clients | Both requests for each of 32 blocks returned identical bytes. Both simulated schedules aligned. One deliberately truncated block was skipped and playback recovered on the next beat. |
 | Pending | iPhone Safari and Android Chrome playback | Requires physical devices |
 
 For the physical test, record phone models, OS versions, the delay on each phone, whether each speaker made the enable click, and whether the shared beat sounded single or doubled at the start and end.
