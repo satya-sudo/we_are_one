@@ -35,6 +35,7 @@ Run `node --test tests/*.test.mjs` from the project directory with Node.js 22 or
 | 2026-12-26 | Simulated pause with a click already queued | Passed. An early return rescheduled the click. A later return skipped it once and scheduled the next beat. |
 | 2026-12-27 | Simulated end-of-run summary | Passed. Results retained the original delay, reset on a new session and excluded a session already over on arrival. |
 | 2026-12-31 | Local HTTP packet delivery and two simulated clients | Both requests for each of 32 blocks returned identical bytes. Both simulated schedules aligned. One deliberately truncated block was skipped and playback recovered on the next beat. |
+| 2027-01-01 | Simulated stalled and truncated audio downloads | A retry scheduled the first beat at its original target. Two truncated responses caused one skip, then the next beat stayed on schedule. |
 | Pending | iPhone Safari and Android Chrome playback | Requires physical devices |
 
 For the physical test, record phone models, OS versions, the delay on each phone, whether each speaker made the enable click, and whether the shared beat sounded single or doubled at the start and end.

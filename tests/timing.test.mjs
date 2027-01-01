@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function client({clockOffset, outputDelay, timestamp = true, packet, session = {start: 1200, count: 4}}) {
+function client({clockOffset, outputDelay, timestamp = true, packet, timers, session = {start: 1200, count: 4}}) {
   let serverTime = 1000;
   let state = {clockId: 'a', session};
   const starts = [];
@@ -50,16 +50,16 @@ function client({clockOffset, outputDelay, timestamp = true, packet, session = {
   runInNewContext(script, {
     document: {querySelector: name => elements.get(name)},
     performance: {now: () => serverTime + clockOffset},
-    fetch: async path => {
-      if (path.startsWith('/pcm/')) return {ok: true, arrayBuffer: () => packet(path)};
+    fetch: async (path, {signal}) => {
+      if (path.startsWith('/pcm/')) return {ok: true, arrayBuffer: () => packet(path, signal)};
       beforeResponse?.();
       if (!state) throw new Error('Network unavailable');
       return {ok: true, json: async () => ({now: serverTime, ...state})};
     },
     AudioContext,
     AbortController,
-    setTimeout,
-    clearTimeout,
+    setTimeout: timers?.setTimeout ?? setTimeout,
+    clearTimeout: timers?.clearTimeout ?? clearTimeout,
     setInterval: fn => { poll = fn; return 1; },
   });
   return {
@@ -184,11 +184,51 @@ for (const device of devices) {
 }
 assert.deepEqual(devices[0].starts.slice(1), devices[1].starts.slice(1));
 
+let failedAttempts = 0;
 const loss = client({clockOffset: 10, outputDelay: 0, session: wifi.session,
-  packet: path => new ArrayBuffer(path === '/pcm/0' ? 0 : 4000)});
+  packet: path => {
+    if (path === '/pcm/0') failedAttempts++;
+    return new ArrayBuffer(path === '/pcm/0' ? 0 : 4000);
+  }});
+
 await loss.enable();
 await loss.advance(3000, wifi);
+await loss.advance(3200);
+await loss.advance(3400);
+assert.equal(failedAttempts, 2, 'Limit retries for a repeatedly truncated packet');
 await loss.advance(4100);
 await loss.advance(4300);
 assert.match(loss.diagnostics.textContent, /Missing audio at deadline: 1/);
 assert.equal(loss.starts.at(-1), 4.5, 'Recover on the shared deadline after a malformed packet');
+
+// Drive the request timeout independently of the browser's scheduling clock.
+const pendingTimers = new Map();
+const timers = {
+  setTimeout(fn, ms) { pendingTimers.set(fn, ms); return fn; },
+  clearTimeout(fn) { pendingTimers.delete(fn); },
+};
+let attempts = 0;
+const slow = client({
+  clockOffset: 100, outputDelay: 0, session: wifi.session, timers,
+  packet(path, signal) {
+    if (path === '/pcm/0' && ++attempts === 1) {
+      return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    }
+    return new ArrayBuffer(4000);
+  },
+});
+await slow.enable();
+await slow.advance(2500);
+assert.equal(pendingTimers.size, 1);
+const [[abort, wait]] = pendingTimers;
+assert(wait < 1500, 'Leave time to retry a stalled audio download before playback');
+await slow.advance(2500 + wait);
+abort();
+await new Promise(resolve => setImmediate(resolve));
+await slow.advance(3300);
+await slow.advance(3800);
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(attempts, 2);
+assert.equal(slow.starts[1], 4, 'The retry should preserve the first playback deadline');
+assert.match(slow.diagnostics.textContent, /Missing audio at deadline: 0/);
+assert.equal(pendingTimers.size, 0);

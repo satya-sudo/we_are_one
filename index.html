@@ -55,10 +55,10 @@
 
   trim.oninput = () => { value.textContent = trim.value + ' ms'; };
 
-  async function request(path, method = 'GET') {
+  async function request(path, method = 'GET', timeoutMs = 2000) {
     const before = performance.now();
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(path, {method, signal: controller.signal});
       if (!response.ok) throw new Error('Request failed');
@@ -84,11 +84,14 @@
     return tone;
   }
 
-  async function loadPacket(index) {
-    const packet = {};
+  async function loadPacket(index, ahead) {
+    const attempt = (packets.get(index)?.attempt ?? 0) + 1;
+    const packet = {attempt};
+    // Leave one more download window for a stalled first request.
+    const timeoutMs = attempt === 1 && ahead >= 900 ? 600 : 2000;
     packets.set(index, packet);
     try {
-      const bytes = new Uint8Array(await request('/pcm/' + index));
+      const bytes = new Uint8Array(await request('/pcm/' + index, 'GET', timeoutMs));
       if (packets.get(index) !== packet) return;
       if (bytes.length !== 4000) throw new Error('Incomplete packet');
       const buffer = audio.createBuffer(1, bytes.length, 8000);
@@ -96,7 +99,7 @@
       for (let i = 0; i < bytes.length; i++) channel[i] = (bytes[i] - 128) / 128;
       packet.buffer = buffer;
     } catch {
-      if (packets.get(index) === packet) packets.delete(index);
+      packet.retry = attempt === 1;
     }
   }
 
@@ -156,7 +159,8 @@
           for (let i = nextBeat; i < session.count; i++) {
             const ahead = session.start + i * beatMs + runDelay - best.offset - localNow;
             if (ahead > 1500) break;
-            if (ahead > 15 && !packets.has(i)) loadPacket(i);
+            const packet = packets.get(i);
+            if (ahead > 15 && (!packet || packet.retry)) loadPacket(i, ahead);
           }
         }
         while (nextBeat < session.count) {

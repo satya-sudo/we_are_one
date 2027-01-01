@@ -42,3 +42,7 @@
 ## 2026-12-31
 
 - Added a Wi-Fi audio check that delivers 32 shared diagnostic noise pulses as mono 8 kHz PCM in half-second blocks. Phones request up to 1.5 seconds ahead and use the existing clock and delay controls. The local HTTP test compared both copies of every block. Simulated clients scheduled the same targets and recovered after a truncated block. Physical playback, live input and original-app routing remain pending.
+
+## 2027-01-01
+
+- Reproduced a Wi-Fi audio request timeout longer than the 1.5-second prefetch window. The browser now aborts the first download after 600 ms when at least 900 ms remain at request time. It retries a failed block once while its deadline is still ahead. The simulated stall recovered on time. Actual Wi-Fi latency and speaker alignment remain unmeasured.
